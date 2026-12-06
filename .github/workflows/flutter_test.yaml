@@ -36,7 +36,7 @@ jobs:
             cloud_firestore: latest-supported
             rxdart: latest-supported
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         if: matrix.flutter != 'stable'
         with:
@@ -76,15 +76,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Install Firebase CLI
@@ -110,11 +110,11 @@ jobs:
           - os: macos-latest
             platform: ios
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         if: matrix.platform == 'android'
         with:
           distribution: temurin
