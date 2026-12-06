@@ -267,7 +267,97 @@ final Stream<List<DocumentSnapshot<Map<String, dynamic>>>> stream =
 );
 ```
 
-🚨 Limitation: currently `limit` and `orderBy` queries are not supported because of the geo hash query algorithm and Cloud Firestore query limitations. Alternatively documents can be sorted on client side after getting the data (documents).
+Additional `where` and `orderBy` clauses can be added in `queryBuilder`. The package adds geohash range filters to each query. Firestore applies its [normal restrictions on multiple range fields](https://firebase.google.com/docs/firestore/query-data/multiple-range-fields) and may require a composite index; the ordering of indexed fields can also affect index reads. The combined radius results are always sorted by distance, regardless of the Firestore ordering. When upgrading, review existing indexes and security rules against the range filters.
+
+```dart
+queryBuilder: (query) => query
+    .where('updatedAt', isGreaterThanOrEqualTo: cutoff)
+    .orderBy('updatedAt'),
+```
+
+#### Result limits and read costs
+
+Use the search's `limit` parameter to return at most that many nearest results:
+
+```dart
+final nearest = await GeoCollectionReference(collectionReference).fetchWithin(
+  center: center,
+  radiusInKm: 50,
+  field: 'geo',
+  geopointFrom: geopointFrom,
+  strictMode: true,
+  limit: 3,
+);
+```
+
+Each search runs up to nine independent Firestore geohash queries. The package merges and deduplicates their results, filters by distance when `strictMode` is true, and then applies the result limit. There is no default maximum number of documents read. The result limit does not reduce Firestore reads or charges. An additional Firestore `.limit(N)` on the input query or in `queryBuilder` applies separately to each range, returning at most `9 × N` documents before deduplication. It can discard nearer documents, so it cannot be used to select the nearest results. Listener updates can incur additional reads over time. See [Firestore pricing](https://firebase.google.com/docs/firestore/pricing) for document and index-entry read charges.
+
+Without strict mode, results may include documents outside the requested radius, including when a result limit is set. Strict mode compares the unrounded spherical distance against the radius. Stored geohashes must have at least nine characters, as produced by `GeoFirePoint`, and must correspond to the stored coordinates. A stale geohash can cause documents to be missed. Since the underlying queries run independently, results may temporarily combine snapshots from different moments when documents change.
+
+Subscriptions use Firestore's default listener settings: they can emit cached data first, and metadata-only changes do not trigger a new event. The subscription methods do not currently expose `includeMetadataChanges`. See [Firestore offline listeners](https://firebase.google.com/docs/firestore/manage-data/enable-offline#listen_to_offline_data) for how cache metadata affects listener events.
+
+#### Root-level geohash and collection groups
+
+Omit `field` when the geohash is stored at the document root. Use `geohashField` to specify its name. The `geopointFrom` callback can read the point from any field.
+
+```dart
+final results = await GeoCollectionReference(collectionReference).fetchWithin(
+  center: center,
+  radiusInKm: 50,
+  geohashField: 'hash',
+  geopointFrom: (data) => data['coordinates'] as GeoPoint,
+  strictMode: true,
+);
+```
+
+Use `GeoQuery` to search an existing Firestore query, including a collection group or a query with a converter. In Firestore Standard edition, a basic collection-group search requires an ascending collection-group index on the geohash field, such as `geo.geohash`. Additional filters or ordering can require a composite collection-group index. Configure security rules that allow the query; Firestore's missing-index error links to the index setup when needed. See [Firestore index scopes](https://firebase.google.com/docs/firestore/query-data/index-overview#index_modes_and_query_scopes).
+
+```dart
+final places = FirebaseFirestore.instance.collectionGroup('places');
+final results = await GeoQuery(places).fetchWithin(
+  center: center,
+  radiusInKm: 50,
+  field: 'geo',
+  geopointFrom: geopointFrom,
+  strictMode: true,
+);
+```
+
+#### Rectangular bounds
+
+Use `GeoBounds` for rectangular searches. If the western longitude is greater than the eastern longitude, the rectangle crosses the antimeridian. Points on the boundary are included. `fetchInBounds` and `subscribeInBounds` return results in document-path order.
+
+```dart
+final bounds = GeoBounds(
+  southwest: const GeoPoint(35.60, 139.65),
+  northeast: const GeoPoint(35.75, 139.85),
+);
+
+final results = await GeoCollectionReference(collectionReference).fetchInBounds(
+  bounds: bounds,
+  field: 'geo',
+  geopointFrom: geopointFrom,
+);
+```
+
+#### Pagination
+
+For a fixed result list, paginate the list returned by `fetchWithin` after fetching it. This preserves distance order but reads the entire matching set before returning the first page. Fetching a new list for each page can also cause duplicates or omissions when documents change.
+
+```dart
+final results = await GeoCollectionReference(collectionReference).fetchWithin(
+  center: center,
+  radiusInKm: 50,
+  field: 'geo',
+  geopointFrom: geopointFrom,
+  strictMode: true,
+);
+const pageSize = 20;
+final firstPage = results.take(pageSize).toList();
+final secondPage = results.skip(pageSize).take(pageSize).toList();
+```
+
+Firestore cursors on individual geohash queries do not provide globally distance-ordered pages. Cursors supplied in a Firestore query or `queryBuilder` apply to each underlying range query. A document-snapshot cursor can be rejected unless the geohash field is explicitly included in the Firestore ordering before the cursor is created. This package does not currently provide server-side nearest-first pagination.
 
 ## Examples
 
