@@ -22,14 +22,12 @@ This is **geoflutterfire_plus**, a Flutter package that enables geographic queri
 
 ### Development Dependencies
 
-- **build_runner** (Code generation)
-- **mockito** (Testing mocks)
 - **flutter_test** (Testing framework - SDK)
 
 ### SDK Requirements
 
-- **Dart**: >=2.17.0 <4.0.0
-- **Flutter**: >=2.10.0
+- **Dart**: >=3.3.0 <4.0.0
+- **Flutter**: >=3.19.0
 
 ## Project Structure
 
@@ -60,6 +58,8 @@ test/
 ├── geo_collection_reference_test.dart # Collection reference tests
 ├── geo_fire_point_test.dart          # GeoFirePoint tests
 └── math_test.dart                    # Mathematical function tests
+
+tool/firestore_emulator_test/          # Firestore query integration tests
 ```
 
 ## Core Concepts
@@ -88,7 +88,7 @@ test/
 ### Testing
 
 - Write unit tests for all public methods
-- Use mockito for mocking Firestore dependencies
+- Use small recording test doubles for write delegation and the Firestore emulator for query behavior
 - Test both successful and error cases
 - Run tests with: `flutter test`
 
@@ -124,7 +124,7 @@ final stream = GeoCollectionReference(collection).subscribeWithin(
 ### Custom Query Conditions
 
 ```dart
-Query<T> queryBuilder(Query<T> query) => 
+Query<T> queryBuilder(Query<T> query) =>
     query.where('isVisible', isEqualTo: true);
 ```
 
@@ -154,7 +154,7 @@ flutter test test/specific_test.dart  # Run specific test
 ### Analysis
 
 ```bash
-flutter analyze                 # Static analysis
+flutter analyze lib test        # Static analysis
 dart format .                   # Format code
 ```
 

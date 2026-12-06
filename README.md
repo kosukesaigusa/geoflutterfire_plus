@@ -15,8 +15,8 @@ This package is forked from [GeoFlutterFire](https://github.com/DarshanGowda0/Ge
 Prerequisites are following.
 
 ```plain
-Dart: '>=2.17.0 <3.0.0'
-Flutter: '>=2.10.0'
+Dart: '>=3.3.0 <4.0.0'
+Flutter: '>=3.19.0'
 ```
 
 Run this command in your project.
@@ -31,6 +31,14 @@ Or, add dependency to your `pubspec.yaml`.
 dependencies:
   geoflutterfire_plus: <latest-version>
 ```
+
+## Dependency compatibility
+
+This package allows `cloud_firestore` versions `>=4.17.5 <8.0.0` and `rxdart` versions `>=0.27.0 <0.29.0`. The dependency solver selects versions compatible with the application's Flutter SDK and other packages. Newer Firestore releases can require newer Flutter and Dart SDKs than this package's minimum.
+
+Older Firestore major versions remain available so existing apps can adopt this package without upgrading every Firebase plugin at once. The supported range will be reviewed when `cloud_firestore` 8 is supported. An older major version may be removed in a breaking package release if its dependencies can no longer be resolved or tested; the CI matrix records the versions under test.
+
+Firestore 5.0.0 and 6.0.0 can fail to compile when combined with certain newer transitive platform-interface releases, even when dependency resolution succeeds. Prefer a later compatible patch or minor release in the same major version. CI tests representative combinations; it cannot cover every dependency graph.
 
 ## Geohash and geo queries
 
@@ -266,6 +274,16 @@ final Stream<List<DocumentSnapshot<Map<String, dynamic>>>> stream =
 If you would like to try out the features, refer to the example project.
 
 ## Development
+
+Run the package checks with:
+
+```shell
+flutter pub get
+flutter analyze lib test
+flutter test
+```
+
+The compatibility workflow tests representative Firestore and RxDart versions, the minimum supported Flutter SDK, and the latest stable Flutter SDK. It also builds the example for Android and iOS. See the [Firestore emulator test](https://github.com/kosukesaigusa/geoflutterfire_plus/tree/main/tool/firestore_emulator_test) for the query integration test.
 
 For package releases, see the [release guide](https://github.com/kosukesaigusa/geoflutterfire_plus/blob/main/.github/RELEASING.md).
 
