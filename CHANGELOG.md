@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 * Fix radius searches that missed locations near geohash boundaries, high latitudes, and the antimeridian.
 * Correct neighboring geohashes across the antimeridian and poles.
