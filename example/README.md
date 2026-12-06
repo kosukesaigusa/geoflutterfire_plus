@@ -5,9 +5,11 @@ A example project of geoflutterfire_plus.
 ## Prerequisites
 
 ```plain
-Dart: '>=2.17.0 <3.0.0'
-Flutter: '>=2.10.0'
+Dart: '>=3.3.0 <4.0.0'
+Flutter: '>=3.19.0'
 ```
+
+The Android and iOS example builds require Flutter 3.50 or later. The Android build targets API level 24 or later, and the iOS build uses Swift Package Manager for Firebase dependencies.
 
 ## Getting Started
 

@@ -1,3 +1,11 @@
+# Changelog
+
+## 0.1.0
+
+* **Breaking:** Require Dart 3.3.0 and Flutter 3.19.0 or later.
+* Support `cloud_firestore` 4.17.5 through 7.x and `rxdart` 0.27.x through 0.28.x.
+* Remove generated test mocks and their code-generation dependencies.
+
 ## 0.0.34
 
 * Fix `geoQuery` to apply `geohash` `orderBy` before `queryBuilder` (thanks to [@radvansky-tomas](https://github.com/radvansky-tomas)).

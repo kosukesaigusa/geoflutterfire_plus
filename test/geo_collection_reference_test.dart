@@ -1,148 +1,103 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-// import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
-import 'package:mockito/annotations.dart';
-import 'package:mockito/mockito.dart';
 
-import 'geo_collection_reference_test.mocks.dart';
-
-@GenerateMocks([CollectionReference, DocumentReference])
 void main() {
-  group('Test GeoCollectionReference writing methods.', () {
-    late final MockCollectionReference<Object> mockCollectionReference;
-    late final MockDocumentReference<Object> mockDocumentReference;
-    late final GeoCollectionReference<Object> geoCollectionReference;
+  group('GeoCollectionReference writing methods', () {
+    late _RecordingDocumentReference<Object> document;
+    late _RecordingCollectionReference<Object> collection;
+    late GeoCollectionReference<Object> reference;
 
-    setUpAll(() {
-      mockCollectionReference = MockCollectionReference<Object>();
-      mockDocumentReference = MockDocumentReference<Object>();
-      geoCollectionReference =
-          GeoCollectionReference<Object>(mockCollectionReference);
+    setUp(() {
+      document = _RecordingDocumentReference<Object>();
+      collection = _RecordingCollectionReference<Object>(document);
+      reference = GeoCollectionReference<Object>(collection);
     });
 
-    test(
-        'Test when GeoCollectionReference.add method is called, '
-        'CollectionReference.add method is called once.', () async {
+    test('add forwards the data and returns the created reference', () async {
       final data = {'field': 'value'};
-      when(mockCollectionReference.add(data))
-          .thenAnswer((final _) => Future.value(mockDocumentReference));
-      await geoCollectionReference.add(data);
-      verify(mockCollectionReference.add(data)).called(1);
+
+      final result = await reference.add(data);
+
+      expect(result, same(document));
+      expect(collection.calls, hasLength(1));
+      expect(collection.calls.single.memberName, #add);
+      expect(collection.calls.single.positionalArguments, [data]);
     });
 
-    test(
-        'Test when GeoCollectionReference.set method is called, '
-        'DocumentReference.set method is called once.', () async {
-      const id = 'documentId';
+    test('set forwards the id, data, and options', () async {
       final data = {'field': 'value'};
       final options = SetOptions(merge: true);
-      when(mockCollectionReference.doc(id))
-          .thenAnswer((final _) => mockDocumentReference);
-      when(mockDocumentReference.set(data))
-          .thenAnswer((final _) => Future<void>.value());
-      await geoCollectionReference.set(id: id, data: data, options: options);
-      verify(mockDocumentReference.set(data, options)).called(1);
+
+      await reference.set(id: 'documentId', data: data, options: options);
+
+      expect(collection.calls.single.memberName, #doc);
+      expect(collection.calls.single.positionalArguments, ['documentId']);
+      expect(document.calls.single.memberName, #set);
+      expect(document.calls.single.positionalArguments, [data, options]);
     });
 
-    test(
-        'Test when GeoCollectionReference.updatePoint method is called, '
-        'DocumentReference.update method is called once.', () async {
-      const id = 'documentId';
-      const field = 'geo';
+    test('updatePoint writes the geopoint and geohash', () async {
       const geopoint = GeoPoint(35.681236, 139.767125);
-      final data = <String, dynamic>{field: const GeoFirePoint(geopoint).data};
-      when(mockCollectionReference.doc(id))
-          .thenAnswer((final _) => mockDocumentReference);
-      when(mockDocumentReference.update(data))
-          .thenAnswer((final _) => Future<void>.value());
-      await geoCollectionReference.updatePoint(
-        id: id,
-        field: field,
+
+      await reference.updatePoint(
+        id: 'documentId',
+        field: 'geo',
         geopoint: geopoint,
       );
-      verify(mockDocumentReference.update(data)).called(1);
+
+      expect(collection.calls.single.memberName, #doc);
+      expect(collection.calls.single.positionalArguments, ['documentId']);
+      expect(document.calls.single.memberName, #update);
+      expect(document.calls.single.positionalArguments, [
+        {
+          'geo': {'geopoint': geopoint, 'geohash': 'xn76urx66'},
+        },
+      ]);
     });
 
-    test(
-        'Test when GeoCollectionReference.delete method is called, '
-        'DocumentReference.delete method is called once.', () async {
-      const id = 'documentId';
-      when(mockCollectionReference.doc(id))
-          .thenAnswer((final _) => mockDocumentReference);
-      when(mockDocumentReference.delete())
-          .thenAnswer((final _) => Future<void>.value());
-      await geoCollectionReference.delete(id);
-      verify(mockDocumentReference.delete()).called(1);
+    test('delete forwards the id to the collection reference', () async {
+      await reference.delete('documentId');
+
+      expect(collection.calls.single.memberName, #doc);
+      expect(collection.calls.single.positionalArguments, ['documentId']);
+      expect(document.calls.single.memberName, #delete);
     });
   });
+}
 
-  // group('GeoCollectionReference.geoQuery', () {
-  //   /// FakeFirebaseFirestore collection reference.
-  //   final fakeCollectionReference =
-  //       FakeFirebaseFirestore().collection('locations');
+// ignore: subtype_of_sealed_class
+class _RecordingCollectionReference<T> implements CollectionReference<T> {
+  _RecordingCollectionReference(this.document);
 
-  //   /// Geohash strings to be stored, includes invalid characters as geohashes
-  //   /// for testing.
-  //   const geohashes = <String>[
-  //     'a',
-  //     'aaa',
-  //     'aab',
-  //     'aabaaaa',
-  //     'aaz',
-  //     'aa{',
-  //     'aa|',
-  //     'aa}',
-  //     'aa~',
-  //     'aba',
-  //     'bbb',
-  //     'efg',
-  //   ];
+  final DocumentReference<T> document;
+  final List<Invocation> calls = [];
 
-  //   /// A field name of geohashes to be stored.
-  //   const field = 'geo';
+  @override
+  dynamic noSuchMethod(final Invocation invocation) {
+    calls.add(invocation);
+    if (invocation.memberName == #add) {
+      return Future<DocumentReference<T>>.value(document);
+    }
+    if (invocation.memberName == #doc) {
+      return document;
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
 
-  //   setUpAll(() async {
-  //     await Future.forEach<String>(geohashes, (final geohash) async {
-  //       await fakeCollectionReference.add({
-  //         '$field.geohash': geohash,
-  //       });
-  //     });
-  //   });
+// ignore: subtype_of_sealed_class
+class _RecordingDocumentReference<T> implements DocumentReference<T> {
+  final List<Invocation> calls = [];
 
-  //   test('fetch geohashes with Firestore startAt, endAt query.', () async {
-  //     final geoCollectionReference =
-  //         GeoCollectionReference(fakeCollectionReference);
-  //     final querySnapshot = await geoCollectionReference
-  //         .geoQuery(field: field, geohash: 'aa')
-  //         .get();
-  //     final fetchedGeohashes =
-  //         querySnapshot.docs.map((final queryDocumentSnapshot) {
-  //       final data = queryDocumentSnapshot.data();
-  //       return (data['geo'] as Map<String, dynamic>)['geohash'] as String;
-  //     }).toList();
-  //     expect(fetchedGeohashes, ['aaa', 'aab', 'aabaaaa', 'aaz', 'aa{']);
-  //   });
-
-  //   test(
-  //       'fetch geohashes with Firestore startAt, endAt query, '
-  //       'overriding rangeQueryEndAtCharacter parameter', () async {
-  //     final geoCollectionReference = GeoCollectionReference(
-  //       fakeCollectionReference,
-  //       rangeQueryEndAtCharacter: '~',
-  //     );
-  //     final querySnapshot = await geoCollectionReference
-  //         .geoQuery(field: field, geohash: 'aa')
-  //         .get();
-  //     final fetchedGeohashes =
-  //         querySnapshot.docs.map((final queryDocumentSnapshot) {
-  //       final data = queryDocumentSnapshot.data();
-  //       return (data['geo'] as Map<String, dynamic>)['geohash'] as String;
-  //     }).toList();
-  //     expect(
-  //       fetchedGeohashes,
-  //       ['aaa', 'aab', 'aabaaaa', 'aaz', 'aa{', 'aa|', 'aa}', 'aa~'],
-  //     );
-  //   });
-  // });
+  @override
+  dynamic noSuchMethod(final Invocation invocation) {
+    calls.add(invocation);
+    if (invocation.memberName == #set ||
+        invocation.memberName == #update ||
+        invocation.memberName == #delete) {
+      return Future<void>.value();
+    }
+    return super.noSuchMethod(invocation);
+  }
 }

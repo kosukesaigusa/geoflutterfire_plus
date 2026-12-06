@@ -3,35 +3,21 @@ plugins {
     // START: FlutterFire Configuration
     id 'com.google.gms.google-services'
     // END: FlutterFire Configuration
-    id "kotlin-android"
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withReader("UTF-8") { reader ->
-        localProperties.load(reader)
-    }
-}
-
 def secretProperties = new Properties()
 def secretPropertiesFile = rootProject.file('secret.properties')
-if (secretPropertiesFile.exists()) {
-    secretPropertiesFile.withReader('UTF-8') { reader ->
-        secretProperties.load(reader)
-    }
+if (!secretPropertiesFile.exists()) {
+    throw new GradleException('Create android/secret.properties with googleMap.apiKey.')
 }
-
-def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
-if (flutterVersionCode == null) {
-    flutterVersionCode = "1"
+secretPropertiesFile.withReader('UTF-8') { reader ->
+    secretProperties.load(reader)
 }
-
-def flutterVersionName = localProperties.getProperty("flutter.versionName")
-if (flutterVersionName == null) {
-    flutterVersionName = "1.0"
+def googleMapsApiKey = secretProperties.getProperty('googleMap.apiKey')
+if (googleMapsApiKey == null || googleMapsApiKey.trim().isEmpty()) {
+    throw new GradleException('Set googleMap.apiKey in android/secret.properties.')
 }
 
 android {
@@ -40,8 +26,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
@@ -49,12 +35,12 @@ android {
         applicationId = "com.example.simple"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdk = flutter.minSdkVersion
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutterVersionCode.toInteger()
-        versionName = flutterVersionName
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
         manifestPlaceholders = [
-            googleMapApiKey: secretProperties.getProperty('googleMap.apiKey'),
+            googleMapApiKey: googleMapsApiKey,
         ]
     }
 
@@ -64,6 +50,12 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.debug
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
