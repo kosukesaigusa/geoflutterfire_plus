@@ -1,30 +1,30 @@
-
 name: flutter_test
 
 on:
   pull_request:
-    types: [opened, synchronize]
   push:
     branches:
       - main
-    paths-ignore:
-      - 'example/**'
+
+permissions:
+  contents: read
 
 jobs:
   flutter_test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v3
-        with:
-          fetch-depth: 1
+      - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter pub get
+      - name: Resolve dependencies
+        run: flutter pub get
       - run: flutter test --no-test-assets --coverage --coverage-path=./coverage/lcov.info
-      - uses: codecov/codecov-action@v3
+      - name: Validate package for publishing
+        run: flutter pub publish --dry-run
+      - uses: codecov/codecov-action@v7
         with:
-          token: ${{secrets.CODECOV_TOKEN}}
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage/lcov.info
           fail_ci_if_error: false

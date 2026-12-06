@@ -1,4 +1,3 @@
-# https://dart.dev/tools/pub/automated-publishing#publishing-packages-using-github-actions
 name: Publish to pub.dev
 
 on:
@@ -7,15 +6,37 @@ on:
       - 'geoflutterfire_plus-v[0-9]+.[0-9]+.[0-9]+*'
 
 jobs:
-  publish:
+  validate_release:
     permissions:
-      id-token: write
+      contents: read
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: dart-lang/setup-dart@v1
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-      - name: Publish
-        run: flutter pub publish --force
+      - uses: actions/checkout@v4
+      - name: Check release metadata
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(ruby -ryaml -e '
+            version = YAML.safe_load(File.read("pubspec.yaml")).fetch("version")
+            abort "pubspec.yaml must contain a version string" unless version.is_a?(String) && !version.empty?
+            puts version
+          ')"
+          if [[ "$RELEASE_TAG" != "geoflutterfire_plus-v$version" ]]; then
+            echo "::error::Release tag must be geoflutterfire_plus-v$version"
+            exit 1
+          fi
+          first_section="$(awk '/^## / { print; exit }' CHANGELOG.md)"
+          if [[ "$first_section" != "## $version" ]]; then
+            echo "::error::The first CHANGELOG.md section must be ## $version"
+            exit 1
+          fi
+
+  publish:
+    needs: validate_release
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      sdk: stable
+      use-flutter: true

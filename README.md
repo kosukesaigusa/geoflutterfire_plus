@@ -265,6 +265,10 @@ final Stream<List<DocumentSnapshot<Map<String, dynamic>>>> stream =
 
 If you would like to try out the features, refer to the example project.
 
+## Development
+
+For package releases, see the [release guide](https://github.com/kosukesaigusa/geoflutterfire_plus/blob/main/.github/RELEASING.md).
+
 [version-badge]: https://img.shields.io/pub/v/geoflutterfire_plus.svg
 [package]: https://pub.dartlang.org/packages/geoflutterfire_plus
 [license-badge]: https://img.shields.io/github/license/KosukeSaigusa/geoflutterfire_plus.svg
