@@ -1,6 +1,6 @@
 name: geoflutterfire_plus
 description: geoflutterfire_plus enables your flutter app to store and query cloud firestore documents based on their geographic location.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/KosukeSaigusa/geoflutterfire_plus
 
 environment:

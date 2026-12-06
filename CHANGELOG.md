@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+* Fix radius searches that missed locations near geohash boundaries, high latitudes, and the antimeridian.
+* Correct neighboring geohashes across the antimeridian and poles.
+* **Breaking:** Strict radius filtering now uses unrounded distances without an additional buffer; non-strict results can also change with the new search ranges.
+* Add a global result limit and support additional Firestore ordering with geohash range filters.
+* Add `GeoQuery` for collection-group searches, root-level geohashes, and rectangular bounds.
+* **Breaking:** `GeoDocumentSnapshot.distanceFromCenterInKm` now reports the unrounded distance.
+* **Breaking:** Geohash searches now use range filters; existing Firestore indexes and security rules may need adjustment.
+* **Breaking:** Remove the testing-only `geoQuery` method and `rangeQueryEndAtCharacter` constructor parameter.
+* **Breaking:** `queryBuilder` must return a non-null `Query`.
+
 ## 0.1.0
 
 * **Breaking:** Require Dart 3.3.0 and Flutter 3.19.0 or later.

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'geo_validation.dart';
+
 /// 32 codes to use aas Base32.
 const _base32Codes = '0123456789bcdefghjkmnpqrstuvwxyz';
 
@@ -183,11 +185,25 @@ class _NeighborDirection {
     final _CoordinatesWithErrors coordinatesWithErrors,
     final int geohashLength,
   ) {
+    var latitude = coordinatesWithErrors.latitude +
+        latitudeDirection * coordinatesWithErrors.latitudeError * 2;
+    var longitude = coordinatesWithErrors.longitude +
+        longitudeDirection * coordinatesWithErrors.longitudeError * 2;
+    if (latitude > 90) {
+      latitude = 180 - latitude;
+      longitude += 180;
+    } else if (latitude < -90) {
+      latitude = -180 - latitude;
+      longitude += 180;
+    }
+    if (longitude > 180) {
+      longitude -= 360;
+    } else if (longitude < -180) {
+      longitude += 360;
+    }
     return encode(
-      latitude: coordinatesWithErrors.latitude +
-          latitudeDirection * coordinatesWithErrors.latitudeError * 2,
-      longitude: coordinatesWithErrors.longitude +
-          longitudeDirection * coordinatesWithErrors.longitudeError * 2,
+      latitude: latitude,
+      longitude: longitude,
       geohashLength: geohashLength,
     );
   }
@@ -233,22 +249,47 @@ const double _earthEquatorialRadius = 6378137;
 /// The meridional radius of the earth in meters.
 const double _earthPolarRadius = 6357852.3;
 
+/// The mean of the equatorial and polar radii, in kilometers.
+const double earthMeanRadiusInKm =
+    (_earthEquatorialRadius + _earthPolarRadius) / 2000;
+
 /// Returns distance between [geopoint1] and [geopoint2] in kilometers.
 double distanceInKm({
   required final GeoPoint geopoint1,
   required final GeoPoint geopoint2,
+}) =>
+    double.parse(
+      preciseDistanceInKm(geopoint1: geopoint1, geopoint2: geopoint2)
+          .toStringAsFixed(3),
+    );
+
+/// Returns the unrounded distance between two points in kilometers.
+double preciseDistanceInKm({
+  required final GeoPoint geopoint1,
+  required final GeoPoint geopoint2,
 }) {
-  const radius = (_earthEquatorialRadius + _earthPolarRadius) / 2;
+  validateGeoPoint(geopoint1, 'geopoint1');
+  validateGeoPoint(geopoint2, 'geopoint2');
+  if (geopoint1.latitude == geopoint2.latitude &&
+      geopoint1.latitude.abs() == 90) {
+    return 0;
+  }
   final latDelta = _toRadians(geopoint2.latitude - geopoint1.latitude);
-  final lonDelta = _toRadians(geopoint2.longitude - geopoint1.longitude);
+  var longitudeDifference = geopoint2.longitude - geopoint1.longitude;
+  if (longitudeDifference > 180) {
+    longitudeDifference -= 360;
+  } else if (longitudeDifference < -180) {
+    longitudeDifference += 360;
+  }
+  final lonDelta = _toRadians(longitudeDifference);
 
   final a = (sin(latDelta / 2) * sin(latDelta / 2)) +
       (cos(_toRadians(geopoint2.latitude)) *
           cos(_toRadians(geopoint1.latitude)) *
           sin(lonDelta / 2) *
           sin(lonDelta / 2));
-  final distance = radius * 2 * atan2(sqrt(a), sqrt(1 - a)) / 1000;
-  return double.parse(distance.toStringAsFixed(3));
+  final boundedA = a.clamp(0.0, 1.0);
+  return earthMeanRadiusInKm * 2 * atan2(sqrt(boundedA), sqrt(1 - boundedA));
 }
 
 double _toRadians(final double num) => num * (pi / 180.0);
