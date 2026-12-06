@@ -5,26 +5,145 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  flutter_test:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flutter: '3.19.0'
+            cloud_firestore: '4.17.5'
+            rxdart: '0.27.0'
+          - flutter: '3.22.3'
+            cloud_firestore: '5.6.12'
+            rxdart: '0.28.0'
+          - flutter: stable
+            cloud_firestore: '6.10.2'
+            rxdart: '0.27.0'
+          - flutter: stable
+            cloud_firestore: '7.2.0'
+            rxdart: '0.28.0'
+          - flutter: stable
+            cloud_firestore: latest-supported
+            rxdart: latest-supported
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        if: matrix.flutter != 'stable'
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter }}
+      - uses: subosito/flutter-action@v2
+        if: matrix.flutter == 'stable'
+        with:
+          channel: stable
+      - name: Resolve selected dependency versions
+        if: matrix.cloud_firestore != 'latest-supported'
+        run: flutter pub add 'cloud_firestore:${{ matrix.cloud_firestore }}' 'rxdart:${{ matrix.rxdart }}'
+      - name: Resolve latest supported dependencies
+        if: matrix.cloud_firestore == 'latest-supported'
+        run: |
+          cp example/pubspec.lock "$RUNNER_TEMP/example-pubspec.lock"
+          flutter pub get
+          if ! cmp -s example/pubspec.lock "$RUNNER_TEMP/example-pubspec.lock"; then
+            echo "::error::Run flutter pub get and include the updated example/pubspec.lock."
+            exit 1
+          fi
+      - name: Analyze package
+        run: flutter analyze --no-pub lib test
+      - name: Test package
+        run: flutter test --no-pub --no-test-assets --coverage --coverage-path=coverage/lcov.info
+      - name: Validate package for publishing
+        if: matrix.cloud_firestore == 'latest-supported'
+        run: flutter pub publish --dry-run
+      - uses: codecov/codecov-action@v7
+        if: matrix.cloud_firestore == 'latest-supported'
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          fail_ci_if_error: false
+
+  firestore_emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
-      - name: Resolve dependencies
-        run: flutter pub get
-      - run: flutter test --no-test-assets --coverage --coverage-path=./coverage/lcov.info
-      - name: Validate package for publishing
-        run: flutter pub publish --dry-run
-      - uses: codecov/codecov-action@v7
+          channel: stable
+      - uses: actions/setup-java@v4
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          fail_ci_if_error: false
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@15.14.0
+      - name: Resolve emulator test dependencies
+        working-directory: tool/firestore_emulator_test
+        run: flutter pub get
+      - name: Test Firestore queries
+        working-directory: tool/firestore_emulator_test
+        run: >-
+          firebase emulators:exec --only firestore --project demo-geoflutterfire-compat
+          'flutter test --platform chrome --no-pub --no-test-assets'
+
+  native_example:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: android
+          - os: macos-latest
+            platform: ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare demo configuration
+        run: bash tool/example_ci/prepare.sh
+      - name: Resolve example dependencies
+        working-directory: example
+        run: flutter pub get
+      - name: Build Android example
+        if: matrix.platform == 'android'
+        working-directory: example
+        run: flutter build apk --debug --no-pub
+      - name: Build iOS simulator example
+        if: matrix.platform == 'ios'
+        working-directory: example
+        run: flutter build ios --simulator --debug --no-pub --no-codesign
+
+  flutter_test:
+    if: ${{ always() }}
+    needs: [compatibility, firestore_emulator, native_example]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to pass
+        env:
+          COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
+          EMULATOR_RESULT: ${{ needs.firestore_emulator.result }}
+          NATIVE_RESULT: ${{ needs.native_example.result }}
+        run: |
+          test "$COMPATIBILITY_RESULT" = success
+          test "$EMULATOR_RESULT" = success
+          test "$NATIVE_RESULT" = success
