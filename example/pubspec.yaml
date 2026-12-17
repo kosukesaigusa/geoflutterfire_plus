@@ -8,7 +8,7 @@ environment:
   flutter: '>=3.19.0'
 
 dependencies:
-  cloud_firestore: '>=4.17.5 <8.0.0'
+  cloud_firestore: ^7.3.0
   cupertino_icons: ^1.0.8
   firebase_core: '>=2.32.0 <6.0.0'
   flutter:
